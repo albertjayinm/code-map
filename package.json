@@ -1,0 +1,25 @@
+{
+  "name": "codemap",
+  "version": "1.0.0",
+  "description": "Visualize codebase architecture in the browser. A thin CLI opens that same UI.",
+  "license": "MIT",
+  "bin": {
+    "codemap": "./cli/codemap.mjs"
+  },
+  "files": [
+    "index.html",
+    "vendor",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/albertjayinm/code-map.git"
+  },
+  "scripts": {
+    "start": "node cli/codemap.mjs .",
+    "test": "node --test tests/*.test.mjs tests/*.smoke.js"
+  }
+}

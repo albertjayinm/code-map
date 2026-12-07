@@ -1,0 +1,4 @@
+name: CodeMap CodeQL configuration
+
+paths-ignore:
+  - vendor/**
