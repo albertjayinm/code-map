@@ -6,14 +6,23 @@ const fs = require('fs');
 const path = require('path');
 
 function readState(statePath) {
+  let raw;
   try {
-    const raw = fs.readFileSync(statePath, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.runs)) return parsed;
-  } catch {
-    // missing or corrupt — start fresh
+    raw = fs.readFileSync(statePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return { version: 1, runs: [] };
+    throw error;
   }
-  return { version: 1, runs: [] };
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('Invalid card history JSON: ' + statePath);
+  }
+  if (!parsed || !Array.isArray(parsed.runs)) {
+    throw new Error('Invalid card history: expected a runs array in ' + statePath);
+  }
+  return parsed;
 }
 
 function appendRun(state, snapshot, windowSize) {

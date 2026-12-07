@@ -68,29 +68,25 @@ async function run() {
   const slug = repoSlug();
   const isMergedPR =
     !!event && event.pull_request && event.pull_request.merged === true && prNumber != null;
-  if (inputs.receipts && isMergedPR && inputs.token) {
-    try {
-      const [owner, name] = repoOwnerName();
-      if (owner && name) {
-        const body = renderReceiptMarkdown({
-          snapshot,
-          previous,
-          repo: slug,
-          pr: { number: prNumber, actor: event.pull_request.user && event.pull_request.user.login },
-          actor,
-        });
-        await upsertStickyComment({
-          token: inputs.token,
-          owner,
-          repo: name,
-          issueNumber: prNumber,
-          body,
-        });
-        log('posted receipt comment to PR #' + prNumber);
-      }
-    } catch (e) {
-      log('receipt post failed: ' + (e.message || e));
-    }
+  if (inputs.receipts && isMergedPR) {
+    if (!inputs.token) throw new Error('A GitHub token is required to post a receipt');
+    const [owner, name] = repoOwnerName();
+    if (!owner || !name) throw new Error('GITHUB_REPOSITORY must identify the receipt repository');
+    const body = renderReceiptMarkdown({
+      snapshot,
+      previous,
+      repo: slug,
+      pr: { number: prNumber, actor: event.pull_request.user && event.pull_request.user.login },
+      actor,
+    });
+    await upsertStickyComment({
+      token: inputs.token,
+      owner,
+      repo: name,
+      issueNumber: prNumber,
+      body,
+    });
+    log('posted receipt comment to PR #' + prNumber);
   } else if (inputs.receipts) {
     log('receipts enabled, but not a merged PR — skipping');
   }

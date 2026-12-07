@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { access, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -9,11 +9,29 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { commitAndPush } = require('../card/lib/git.js');
+const { readState } = require('../card/lib/state.js');
 const action = join(dirname(fileURLToPath(import.meta.url)), '..', 'card', 'index.js');
 
 function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
+
+test('card history starts empty only when the file is missing', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'codemap-state-'));
+  try {
+    const statePath = join(root, 'state.json');
+    assert.deepEqual(readState(statePath), { version: 1, runs: [] });
+    await writeFile(statePath, '{invalid');
+    assert.throws(() => readState(statePath), /Invalid card history JSON/);
+    await writeFile(statePath, '{}');
+    assert.throws(() => readState(statePath), /expected a runs array/);
+    await writeFile(statePath, '{"version":1,"runs":[{"files":3}]}');
+    assert.deepEqual(readState(statePath).runs, [{ files: 3 }]);
+    assert.throws(() => readState(root));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test('card commits only generated files and pushes a detached checkout', async () => {
   const root = await mkdtemp(join(tmpdir(), 'codemap-git-'));
@@ -76,7 +94,19 @@ test('PR events do not publish and branch push failures fail the action', async 
     assert.equal(git(repo, 'rev-parse', 'HEAD'), initialCommit);
     await assert.rejects(access(join(repo, '.github', 'codemap-card.svg')));
 
+    assert.throws(
+      () => execFileSync(process.execPath, [action], { cwd: repo, env: { ...env, GITHUB_EVENT_NAME: 'pull_request', INPUT_RECEIPTS: 'true', GITHUB_TOKEN: '', 'INPUT_GITHUB-TOKEN': '', INPUT_GITHUB_TOKEN: '' }, stdio: 'pipe' }),
+      /A GitHub token is required to post a receipt/
+    );
+
     assert.throws(() => execFileSync(process.execPath, [action], { cwd: repo, env: { ...env, GITHUB_EVENT_NAME: 'push' }, stdio: 'pipe' }));
+    const statePath = join(repo, '.github', 'codemap-card.json');
+    await writeFile(statePath, '{invalid');
+    assert.throws(
+      () => execFileSync(process.execPath, [action], { cwd: repo, env: { ...env, GITHUB_EVENT_NAME: 'push' }, stdio: 'pipe' }),
+      /Invalid card history JSON/
+    );
+    assert.equal(await readFile(statePath, 'utf8'), '{invalid');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

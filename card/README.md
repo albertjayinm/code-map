@@ -102,6 +102,7 @@ The comment is sticky (updates in place via `<!-- codemap-card:receipt -->` mark
 ## Notes
 
 - **First run**: with no history yet, sparklines and deltas don't render — the panels degrade gracefully.
+- **History errors**: malformed or unreadable history fails the action instead of replacing existing data.
 - **Permissions**: the workflow needs `contents: write` to commit the SVG, and `pull-requests: write` if `receipts: true`.
 - **CI cost**: analysis runs in pure Node (no Docker, no external APIs); typical run is 10–30 seconds depending on repo size.
 - **Privacy**: nothing leaves the runner. Same guarantee as the codemap web app.
